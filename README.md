@@ -10,12 +10,53 @@
 
 ## 系統架構圖
 
+本系統採用標準 **四層式 Web 應用架構（N-Tier Layered Architecture）**，結合前端單頁應用、資安中介層、模組化 RESTful API、SQLite 資料層與 DevSecOps 自動化掃描部署流程：
+
 ```mermaid
-flowchart LR
-  User["使用者瀏覽器 / 手機 (RWD / React 19 + MUI)"] -->|"HTTPS (HSTS) / Same-Origin JSON"| Frontend["Vite 建置之 React SPA (雙層 CSP / sessionStorage)"]
-  Frontend -->|"/api/* (AJAX + 300ms Debounce)"| Backend["Node.js 24 + Express 後端伺服器"]
-  Backend -->|"Helmet (DENY / CSP) + RateLimit + Account Lockout"| Security["資安中介層與權限驗證 (JWT HS256 + token_version + scrypt)"]
-  Security -->|"Parameterized SQL + 14-bit Bitmask + Transaction"| DB[("SQLite 資料庫 (node:sqlite)")]
+flowchart TB
+  subgraph L1["1. Client Layer（使用者表現層）"]
+    direction LR
+    User["學生 / 管理者瀏覽器與手機 (RWD)"]
+    SPA["React 19 + Material UI SPA<br/>Vite 建置 · 雙層 CSP · sessionStorage"]
+    User --> SPA
+  end
+
+  subgraph L2["2. Edge & Security Middleware Layer（邊緣傳輸與資安中介層）"]
+    direction LR
+    Edge["Render HTTPS 反向代理<br/>TLS 加密 · HSTS"]
+    SecMW["Express 安全中介層<br/>Helmet (CSP / X-Frame-Options: DENY)<br/>CORS 白名單 · Rate Limiting"]
+    AuthMW["身份與權限驗證中介層<br/>JWT HS256 · 資料庫即時角色與 token_version 檢核"]
+    Edge --> SecMW --> AuthMW
+  end
+
+  subgraph L3["3. Application / API Layer（後端業務邏輯層 · Node.js 24 + Express）"]
+    direction LR
+    StaticSrv["靜態資源服務<br/>client/dist"]
+    AuthAPI["認證模組 /api/auth/*<br/>scrypt 加鹽 · 5 次失敗鎖定<br/>密碼強度 · 登出撤銷"]
+    CourseAPI["課程模組 /api/courses/*<br/>分頁檢索 · 14-bit 位元遮罩<br/>管理者 CRUD · 500 筆交易匯入"]
+    SchedAPI["課表模組 /api/schedule/*<br/>衝堂／先修／25 學分檢核<br/>128-bit 無個資分享連結"]
+  end
+
+  subgraph L4["4. Data Persistence Layer（資料持久層）"]
+    DB[("SQLite 資料庫 (node:sqlite)<br/>Parameterized SQL 參數化查詢<br/>users · courses · programs · user_schedules · shared_schedules")]
+  end
+
+  subgraph CI["DevSecOps & CI/CD（自動化掃描與部署）"]
+    direction LR
+    Repo["GitHub Repository<br/>mochi0821/ntunhs-course-system2"]
+    Actions["GitHub Actions<br/>CodeQL SAST · npm audit · 15 項資安測試"]
+    Repo --> Actions
+  end
+
+  SPA -->|"HTTPS / Same-Origin JSON (300ms Debounce)"| Edge
+  SecMW --> StaticSrv
+  AuthMW --> AuthAPI
+  AuthMW --> CourseAPI
+  AuthMW --> SchedAPI
+  AuthAPI --> DB
+  CourseAPI --> DB
+  SchedAPI --> DB
+  Repo -.->|"Auto-Deploy"| Edge
 ```
 
 ---
