@@ -16,7 +16,8 @@ export function signAuthToken(user) {
       username: user.username,
       role: user.role,
       grade: user.grade,
-      department: user.department
+      department: user.department,
+      tv: Number(user.token_version || 0)
     },
     getJwtSecret(),
     { algorithm: JWT_ALGORITHM, expiresIn: '12h' }
@@ -27,9 +28,11 @@ function loadActiveUser(payload) {
   const userId = Number.parseInt(payload?.id, 10);
   if (!Number.isInteger(userId) || userId <= 0) return null;
   const row = db
-    .prepare('SELECT id, username, role, grade, department FROM users WHERE id = ?')
+    .prepare('SELECT id, username, role, grade, department, token_version FROM users WHERE id = ?')
     .get(userId);
-  return row || null;
+  if (!row) return null;
+  if (Number(row.token_version || 0) !== Number(payload?.tv ?? 0)) return null;
+  return row;
 }
 
 /**

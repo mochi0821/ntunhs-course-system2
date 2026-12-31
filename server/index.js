@@ -30,6 +30,7 @@ const host = cliValue('--host') || process.env.HOST || '0.0.0.0';
 // Security headers (helps pass DAST / OWASP ZAP checks)
 app.use(
   helmet({
+    frameguard: { action: 'deny' },
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     contentSecurityPolicy: {
       directives: {

@@ -68,6 +68,7 @@ export function initDatabase() {
       department TEXT NOT NULL,
       grade INTEGER NOT NULL DEFAULT 3,
       completed_courses TEXT NOT NULL DEFAULT '[]',
+      token_version INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -144,6 +145,11 @@ export function initDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userCols.includes('token_version')) {
+    db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0');
+  }
 
   seedInitialData();
   seed1151Catalog(db);

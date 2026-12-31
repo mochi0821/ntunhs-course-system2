@@ -69,9 +69,44 @@ const MED_PROGRAM_SET = new Set(
   ].map(normalizeCourseName),
 );
 
+const INITIAL_GRAD_ASSUME = {
+  extraProfElective: 0,
+  extraGenElective: 0,
+  extraCrossDept: 0,
+};
+
+const INITIAL_NEW_COURSE = {
+  code: "",
+  semester: "1151",
+  department: "資訊管理系 (22140)",
+  name_zh: "",
+  name_en: "",
+  credits: 2,
+  category: "專業選修(系所)",
+  teacher_name: "",
+  weekday: 1,
+  periods: "3,4",
+  room: "F601",
+  min_grade: 1,
+};
+
 export default function App() {
-  const [lang, setLang] = useState("zh");
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem("ntunhs_language") === "en" ? "en" : "zh";
+    } catch {
+      return "zh";
+    }
+  });
   const t = MESSAGES[lang];
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("ntunhs_language", lang);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [lang]);
   const [darkMode, setDarkMode] = useState(() => {
     try {
       return localStorage.getItem("ntunhs_dark_mode") === "true";
@@ -179,27 +214,10 @@ export default function App() {
   const toggleBarExpand = (key) =>
     setExpandedBars((prev) => ({ ...prev, [key]: !prev[key] }));
   const [showGradSettings, setShowGradSettings] = useState(false);
-  const [gradAssume, setGradAssume] = useState({
-    extraProfElective: 0,
-    extraGenElective: 0,
-    extraCrossDept: 0,
-  });
+  const [gradAssume, setGradAssume] = useState(INITIAL_GRAD_ASSUME);
 
   // Admin form
-  const [newCourse, setNewCourse] = useState({
-    code: "",
-    semester: "1151",
-    department: "資訊管理系 (22140)",
-    name_zh: "",
-    name_en: "",
-    credits: 2,
-    category: "專業選修(系所)",
-    teacher_name: "",
-    weekday: 1,
-    periods: "3,4",
-    room: "F601",
-    min_grade: 1,
-  });
+  const [newCourse, setNewCourse] = useState(INITIAL_NEW_COURSE);
   const [importJson, setImportJson] = useState("");
   const [editingCourse, setEditingCourse] = useState(null);
 
@@ -463,10 +481,21 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (getStoredToken()) {
+      try {
+        await apiRequest("/api/auth/logout", { method: "POST" });
+      } catch {
+        // Proceed with local sign-out even if network request fails
+      }
+    }
     setStoredToken("");
     setUser(null);
     setSchedule([]);
+    setCompletedCourses([]);
+    setCompletedCourseDetails([]);
+    setGradAssume(INITIAL_GRAD_ASSUME);
+    setAuthForm((p) => ({ ...p, password: "" }));
     setSelectedCourse(null);
     setSelectedTeacher(null);
     setShareUrl("");
@@ -487,6 +516,7 @@ export default function App() {
         method: "POST",
         body: JSON.stringify(newCourse),
       });
+      setNewCourse(INITIAL_NEW_COURSE);
       showToast(lang === "zh" ? "新增課程成功" : "Course created", "success");
       fetchCourses();
       return true;
@@ -685,7 +715,7 @@ export default function App() {
       if (String(c.category).includes("必修")) req += c.credits || 0;
       else elec += c.credits || 0;
     }
-    return { total, req, elec, left: Math.max(23 - total, 0) };
+    return { total, req, elec, left: Math.max(25 - total, 0) };
   }, [schedule]);
 
   const gradProgress = useMemo(() => {

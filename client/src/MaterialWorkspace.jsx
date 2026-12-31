@@ -1,4 +1,4 @@
-import { useState, useEffect, useId } from "react";
+import { useState, useEffect, useId, useMemo } from "react";
 import { ThemeProvider, createTheme, CssBaseline, Box, AppBar, Toolbar, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Typography, Button, IconButton, TextField, FormControl, InputLabel, Select, MenuItem, Stack, Paper, Divider, Chip, Table, TableHead, TableBody, TableRow, TableCell, TableContainer, TablePagination, Dialog, DialogTitle, DialogContent, DialogActions, Snackbar, Alert, LinearProgress, CircularProgress, Checkbox, FormControlLabel, Accordion, AccordionSummary, AccordionDetails, Tabs, Tab, Tooltip, ToggleButton, ToggleButtonGroup, Avatar, Collapse, useMediaQuery } from "@mui/material";
 import { Search, CalendarMonth, School, Settings, Person, Login, Logout, Menu as MenuIcon, Close, Add, Check, DeleteOutlined, EditOutlined, Share, ContentCopy, ExpandMore, ChevronLeft, DarkMode, LightMode, Language, FilterList, RestartAlt, ViewList, ViewModule, Schedule, LocationOn, BookmarkBorder, Bookmark, InfoOutlined, UploadFile, LockOutlined, Visibility, VisibilityOff } from "@mui/icons-material";
 const DAYS = [1, 2, 3, 4, 5, 6, 7],
@@ -10,6 +10,20 @@ const enCategory = {
   "專業選修(系所)": "Major elective",
   "通識必修(通識)": "General required",
   "通識選修(通識)": "General elective"
+};
+const enDepartment = {
+  "通識教育中心 (10000)": "General Education Center (10000)",
+  "護理系 (11140)": "School of Nursing (11140)",
+  "高齡健康照護系 (13140)": "Dept. of Gerontological Health Care (13140)",
+  "健康事業管理系 (21140)": "Dept. of Health Care Management (21140)",
+  "資訊管理系 (22140)": "Dept. of Information Management (22140)",
+  "休閒產業與健康促進系 (23140)": "Dept. of Leisure Industry & Health Promotion (23140)",
+  "語言治療與聽力學系 (25140)": "Dept. of Speech Language Pathology & Audiology (25140)",
+  "嬰幼兒保育系 (31140)": "Dept. of Infant and Child Care (31140)",
+  "運動保健系 (32140)": "Dept. of Exercise and Health Science (32140)",
+  "生死與健康心理諮商系 (33140)": "Dept. of Thanatology and Health Counseling (33140)",
+  "跨領域學位學程 (41140)": "Interdisciplinary Degree Program (41140)",
+  "智慧健康照護跨領域學士學位學程 (42140)": "Smart Healthcare Interdisciplinary Program (42140)"
 };
 const semester = (s, zh) => s === "ALL" ? zh ? "全部學期" : "All semesters" : zh ? `${s?.slice(0, -1)} 學年 第 ${s?.slice(-1)} 學期` : `Year ${s?.slice(0, -1)} · Semester ${s?.slice(-1)}`;
 function Choice({
@@ -86,14 +100,14 @@ export default function MaterialWorkspace({
   const {
     darkMode
   } = c;
-  const theme = createTheme({
+  const theme = useMemo(() => createTheme({
     palette: {
       mode: darkMode ? "dark" : "light",
       primary: {
-        main: "#318257"
+        main: darkMode ? "#66bb8a" : "#318257"
       },
       secondary: {
-        main: "#546e7a"
+        main: darkMode ? "#90a4ae" : "#546e7a"
       },
       background: {
         default: darkMode ? "#121212" : "#fafafa",
@@ -130,7 +144,7 @@ export default function MaterialWorkspace({
         }
       }
     }
-  });
+  }), [darkMode]);
   return <ThemeProvider theme={theme}>
       <CssBaseline />
       <MaterialPlanner c={c} />
@@ -220,7 +234,8 @@ function MaterialPlanner({
     [confirm, setConfirm] = useState(null),
     [creating, setCreating] = useState(false),
     [saving, setSaving] = useState(false),
-    [authError, setAuthError] = useState("");
+    [authError, setAuthError] = useState(""),
+    [confirmPassword, setConfirmPassword] = useState("");
   const names = zh ? ["", "週一", "週二", "週三", "週四", "週五", "週六", "週日"] : ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const title = {
     search: L("課程探索", "Explore courses"),
@@ -231,6 +246,7 @@ function MaterialPlanner({
   };
   useEffect(() => {
     document.documentElement.lang = zh ? "zh-Hant" : "en";
+    document.title = zh ? "北護課程規劃" : "NTUNHS Course Planner";
   }, [zh]);
   useEffect(() => {
     const sync = () => {
@@ -263,7 +279,15 @@ function MaterialPlanner({
     page: 1
   }));
   const name = x => zh ? x.name_zh : x.name_en || x.name_zh,
-    category = v => zh ? v : enCategory[v] || v;
+    category = v => zh ? v : enCategory[v] || v,
+    departmentLabel = v => zh ? v : enDepartment[v] || v;
+  const registerDepartments = useMemo(() => {
+    const list = meta.departments.length > 0 ? [...meta.departments] : [];
+    if (authForm.department && !list.includes(authForm.department)) {
+      list.unshift(authForm.department);
+    }
+    return list.map(d => [d, zh ? d : enDepartment[d] || d]);
+  }, [meta.departments, authForm.department, zh]);
   const planned = x => allSchedule.some(s => s.id === x.id);
   const conflict = x => allSchedule.find(s => s.id !== x.id && s.semester === x.semester && s.weekday === x.weekday && (s.period_mask & x.period_mask) > 0);
   const reason = x => x.eligibility?.eligible === false ? zh ? x.eligibility.reason_zh : x.eligibility.reason_en : conflict(x) ? L(`與「${name(conflict(x))}」衝堂`, `Conflicts with ${name(conflict(x))}`) : "";
@@ -348,7 +372,7 @@ function MaterialPlanner({
             {L("北護課程規劃", "NTUNHS Planner")}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            MATERIAL DESIGN
+            COURSE PLANNER
           </Typography>
         </Box>
       </Stack>
@@ -449,7 +473,7 @@ function MaterialPlanner({
         gap: 2
       }}>
           <Choice label={L("查詢學期", "Search semester")} value={filters.semester} options={[["ALL", L("全部學期", "All semesters")], ...semesters]} onChange={v => filter("semester", v)} />
-          <Choice label={L("開課系所", "Department")} value={filters.department} options={[["ALL", L("全部系所", "All departments")], ...meta.departments.map(d => [d, d])]} onChange={v => filter("department", v)} />
+          <Choice label={L("開課系所", "Department")} value={filters.department} options={[["ALL", L("全部系所", "All departments")], ...meta.departments.map(d => [d, departmentLabel(d)])]} onChange={v => filter("department", v)} />
           <Choice label={L("課程類別", "Category")} value={filters.category} options={[["ALL", L("全部課別", "All categories")], ...meta.categories.map(x => [x, category(x)])]} onChange={v => filter("category", v)} />
         </Box>
         {user && <Accordion disableGutters elevation={0} sx={{
@@ -597,12 +621,17 @@ function MaterialPlanner({
   const onAuth = async e => {
     e.preventDefault();
     setAuthError("");
+    if (authMode === "register" && authForm.password !== confirmPassword) {
+      setAuthError(L("兩次輸入的密碼不一致，請重新確認。", "Passwords do not match."));
+      return;
+    }
     setSaving(true);
     try {
       const r = await handleAuthSubmit({
         preventDefault() {}
       });
       if (r?.error) setAuthError(r.error);
+      else setConfirmPassword("");
     } finally {
       setSaving(false);
     }
@@ -666,9 +695,9 @@ function MaterialPlanner({
           }} aria-label={darkMode ? L("切換淺色模式", "Switch to light") : L("切換深色模式", "Switch to dark")} onClick={() => setDarkMode(!darkMode)}>
               {darkMode ? <LightMode /> : <DarkMode />}
             </IconButton>
-            {wide && <Button startIcon={<Language />} onClick={() => setLang(zh ? "en" : "zh")}>
-                {zh ? "EN" : "中文"}
-              </Button>}
+            <Button size="small" startIcon={<Language />} aria-label={zh ? "切換為英文" : "Switch to Traditional Chinese"} onClick={() => setLang(zh ? "en" : "zh")}>
+              {zh ? "EN" : "中文"}
+            </Button>
             <Tooltip title={user?.name || L("登入", "Sign in")}>
               <IconButton aria-label={L("我的帳號", "My account")} onClick={() => go("auth")}>
                 {user ? <Avatar sx={{
@@ -683,9 +712,13 @@ function MaterialPlanner({
           </Toolbar>
         </AppBar>
         <Box component="main" id="material-main" sx={{
-        p: {
+        px: {
           xs: 2,
           md: 4
+        },
+        py: {
+          xs: 2,
+          md: 3
         },
         maxWidth: 1600,
         mx: "auto"
@@ -699,7 +732,7 @@ function MaterialPlanner({
           }}>
               <Box>
                 <Typography variant="overline" color="text.secondary">
-                  NTUNHS · MATERIAL DESIGN
+                  NTUNHS · COURSE PLANNER
                 </Typography>
                 <Typography variant="h4" component="h1">
                   {title[activeTab]}
@@ -1184,15 +1217,21 @@ function MaterialPlanner({
           }}>
                   <Surface title={authMode === "login" ? L("歡迎回來", "Welcome back") : L("註冊學生帳號", "Create student account")}>
                     <Box component="form" onSubmit={onAuth}>
-                      <Stack spacing={3}>
+                      <Stack spacing={2.5}>
                         <Alert severity="info">
-                          {L("此預覽沿用原系統帳號與資料；預排及已修備註變更會儲存回原系統。", "This preview uses the existing account and data. Plan and completion changes are saved to the original system.")}
+                          {L("請勿使用學校正式教務系統密碼。登入後可儲存個人預排課表與自行備註修課進度。", "Do not reuse your official university password. Sign in to save your planned schedule and completion notes.")}
                         </Alert>
-                        <TextField required label={L("帳號", "Username")} autoComplete="username" value={authForm.username} onChange={e => setAuthForm(p => ({
+                        <TextField required label={L("帳號", "Username")} autoComplete="username" helperText={authMode === "register" ? L("3–64 碼，限英文字母、數字與 . _ - @", "3–64 characters: letters, digits, or . _ - @") : undefined} value={authForm.username} onChange={e => setAuthForm(p => ({
                     ...p,
                     username: e.target.value
-                  }))} />
-                        <TextField required type={showPassword ? "text" : "password"} label={L("密碼", "Password")} autoComplete={authMode === "login" ? "current-password" : "new-password"} value={authForm.password} onChange={e => setAuthForm(p => ({
+                  }))} slotProps={{
+                    htmlInput: {
+                      minLength: authMode === "register" ? 3 : undefined,
+                      maxLength: 64,
+                      pattern: authMode === "register" ? "[A-Za-z0-9._@-]{3,64}" : undefined
+                    }
+                  }} />
+                        <TextField required type={showPassword ? "text" : "password"} label={L("密碼", "Password")} autoComplete={authMode === "login" ? "current-password" : "new-password"} helperText={authMode === "register" ? L("至少 8 碼，需同時包含英文字母與數字，且不可與帳號相同", "At least 8 characters with letters and digits, different from username") : undefined} value={authForm.password} onChange={e => setAuthForm(p => ({
                     ...p,
                     password: e.target.value
                   }))} slotProps={{
@@ -1202,15 +1241,26 @@ function MaterialPlanner({
                                 </IconButton>
                     },
                     htmlInput: {
-                      minLength: authMode === "register" ? 8 : undefined
+                      minLength: authMode === "register" ? 8 : undefined,
+                      maxLength: 128
                     }
                   }} />
                         {authMode === "register" && <>
-                            <TextField required label={L("姓名", "Name")} value={authForm.name} onChange={e => setAuthForm(p => ({
+                            <TextField required type={showPassword ? "text" : "password"} label={L("確認密碼", "Confirm password")} autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} slotProps={{
+                      htmlInput: {
+                        minLength: 8,
+                        maxLength: 128
+                      }
+                    }} />
+                            <TextField required label={L("姓名", "Name")} autoComplete="name" value={authForm.name} onChange={e => setAuthForm(p => ({
                       ...p,
                       name: e.target.value
-                    }))} />
-                            <Choice label={L("系所", "Department")} value={authForm.department} options={meta.departments.map(d => [d, d])} onChange={v => setAuthForm(p => ({
+                    }))} slotProps={{
+                      htmlInput: {
+                        maxLength: 80
+                      }
+                    }} />
+                            <Choice label={L("系所", "Department")} value={authForm.department} options={registerDepartments} onChange={v => setAuthForm(p => ({
                       ...p,
                       department: v
                     }))} />
@@ -1229,6 +1279,8 @@ function MaterialPlanner({
                       ...p,
                       password: ""
                     }));
+                    setConfirmPassword("");
+                    setShowPassword(false);
                     setAuthError("");
                   }}>
                           {authMode === "login" ? L("還沒有帳號？註冊學生帳號", "New here? Create an account") : L("已有帳號？返回登入", "Already registered? Sign in")}

@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 
 const app = express();
 const upstream = 'https://ntunhs-course-system-web.onrender.com';
-const routes = /^\/api\/(health|auth\/(login|register|me|completed-courses\/toggle)|courses(?:\/meta|\/import|\/\d+)?|schedule(?:\/share|\/shared\/[a-f0-9]+|\/\d+)?)$/;
+const routes = /^\/api\/(health|auth\/(login|register|logout|me|completed-courses\/toggle)|courses(?:\/meta|\/import|\/\d+)?|schedule(?:\/share|\/shared\/[a-f0-9]+|\/\d+)?)$/;
 const dist = fileURLToPath(new URL('../client/dist/', import.meta.url));
 app.disable('x-powered-by');
 app.set('trust proxy', 1);

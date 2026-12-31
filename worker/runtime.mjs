@@ -2,7 +2,7 @@
 // also includes an independent Express/SQLite server for self-hosting.
 const UPSTREAM = "https://ntunhs-course-system-web.onrender.com";
 const API_ROUTE =
-  /^\/api\/(health|auth\/(login|register|me|completed-courses\/toggle)|courses(?:\/meta|\/import|\/\d+)?|schedule(?:\/share|\/shared\/[a-f0-9]+|\/\d+)?)$/;
+  /^\/api\/(health|auth\/(login|register|logout|me|completed-courses\/toggle)|courses(?:\/meta|\/import|\/\d+)?|schedule(?:\/share|\/shared\/[a-f0-9]+|\/\d+)?)$/;
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const password = randomBytes(18).toString('hex');
+const password = `A1${randomBytes(16).toString('hex')}`;
 const runId = randomBytes(5).toString('hex');
 let directory, child, origin, adminToken;
 let counter = 0;
@@ -207,6 +207,7 @@ test('schedules are account isolated and public shares contain only the selected
 test('security hardening: 128-bit share tokens, LIKE escaping, batch cap, headers and JSON error handling', async () => {
   const health = await fetch(`${origin}/api/health`);
   assert.equal(health.headers.get('cache-control'), 'no-store');
+  assert.equal(health.headers.get('x-frame-options'), 'DENY');
   assert.equal(health.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.match(health.headers.get('permissions-policy') || '', /camera=\(\)/);
   assert.match(health.headers.get('content-security-policy') || '', /object-src 'none'/);
@@ -268,4 +269,43 @@ test('security hardening: revoked admin privileges in DB immediately invalidate 
   } finally {
     db.close();
   }
+});
+
+test('security hardening: logout revokes JWT, weak passwords are rejected, and repeated failures lock account', async () => {
+  // Weak passwords must be rejected on register
+  const weakDigits = await request('/auth/register', {
+    method: 'POST',
+    body: { username: `weak-${runId}`, password: '12345678', name: '弱密碼測試', grade: 1 }
+  });
+  assert.equal(weakDigits.status, 400);
+  const sameAsUser = await request('/auth/register', {
+    method: 'POST',
+    body: { username: `same1234-${runId}`, password: `same1234-${runId}`, name: '同帳號密碼', grade: 1 }
+  });
+  assert.equal(sameAsUser.status, 400);
+
+  // Logout must immediately revoke the current JWT server-side
+  const token = await student();
+  assert.equal((await request('/auth/me', { token })).status, 200);
+  assert.equal((await request('/auth/logout', { token, method: 'POST' })).status, 200);
+  assert.equal((await request('/auth/me', { token })).status, 401);
+
+  // 5 consecutive failed logins must lock out the account with HTTP 429
+  const lockUser = `lock-${runId}`;
+  assert.equal((await request('/auth/register', {
+    method: 'POST',
+    body: { username: lockUser, password, name: '鎖定測試', grade: 2 }
+  })).status, 201);
+  for (let i = 0; i < 5; i++) {
+    const attempt = await request('/auth/login', {
+      method: 'POST',
+      body: { username: lockUser, password: 'WrongPassword123' }
+    });
+    assert.equal(attempt.status, 401);
+  }
+  const locked = await request('/auth/login', {
+    method: 'POST',
+    body: { username: lockUser, password }
+  });
+  assert.equal(locked.status, 429);
 });
