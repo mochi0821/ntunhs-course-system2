@@ -194,8 +194,8 @@ npm start
 * **零已知相依套件漏洞**：前後端 `npm audit --audit-level=low` 皆為 **0 vulnerabilities**。
 * **完整自動化測試**：`npm test` **15 / 15 全部通過**。
 * **正式檢測證明文件（PDF）**：
-  * [原始碼安全檢測報告 (SAST Report)](./docs/NTUNHS_原始碼安全檢測報告_SAST_Report.pdf)
-  * [弱點掃描與安全評估報告 (VA Report)](./docs/NTUNHS_弱點掃描評估報告_VA_Report.pdf)
+  * [原始碼安全檢測報告 (SAST Report)](./docs/NTUNHS_SAST_Report_zh-TW.pdf)
+  * [弱點掃描與安全評估報告 (VA Report)](./docs/NTUNHS_VA_Report_zh-TW.pdf)
 
 ---
 
