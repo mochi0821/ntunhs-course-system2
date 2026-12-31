@@ -1,9 +1,16 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { db, computePeriodMask } from '../db.js';
 import { optionalAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 const MAX_IMPORT_BATCH = 500;
+const coursesLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false
+});
 
 function parseBoundedInt(value, fallback, min, max) {
   const parsed = Number.parseInt(value, 10);
@@ -87,7 +94,7 @@ router.get('/meta', (_req, res) => {
   res.json({ semesters, departments, categories, programs });
 });
 
-router.get('/', optionalAuth, (req, res) => {
+router.get('/', coursesLimiter, optionalAuth, (req, res) => {
   const semester = trimString(req.query.semester, '', 32);
   const department = trimString(req.query.department, '', 120);
   const category = trimString(req.query.category, '', 80);
@@ -191,7 +198,7 @@ router.get('/', optionalAuth, (req, res) => {
   });
 });
 
-router.post('/', requireAdmin, (req, res) => {
+router.post('/', coursesLimiter, requireAdmin, (req, res) => {
   const b = req.body || {};
   const code = trimString(b.code, '', 64);
   const semester = trimString(b.semester, '1151', 16) || '1151';
@@ -250,7 +257,7 @@ router.post('/', requireAdmin, (req, res) => {
   return res.status(201).json({ item: created });
 });
 
-router.put('/:id', requireAdmin, (req, res) => {
+router.put('/:id', coursesLimiter, requireAdmin, (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: '無效的課程 ID' });
@@ -287,7 +294,7 @@ router.put('/:id', requireAdmin, (req, res) => {
   return res.json({ item: updated });
 });
 
-router.delete('/:id', requireAdmin, (req, res) => {
+router.delete('/:id', coursesLimiter, requireAdmin, (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: '無效的課程 ID' });
@@ -297,7 +304,7 @@ router.delete('/:id', requireAdmin, (req, res) => {
   return res.json({ deleted: true });
 });
 
-router.post('/import', requireAdmin, (req, res) => {
+router.post('/import', coursesLimiter, requireAdmin, (req, res) => {
   const items = Array.isArray(req.body?.courses) ? req.body.courses : [];
   if (items.length === 0) {
     return res.status(400).json({ error: '請提供要匯入的課程陣列 (courses)' });
