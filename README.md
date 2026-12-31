@@ -244,7 +244,7 @@ npm start
 
 | 姓名 | 學號 | GitHub 帳號 | 主要負責項目 |
 | --- | --- | --- | --- |
-| 黃玥慈 | 132214205 | `kileyou123-maker` | 第二版系統架構建立（GitHub Pages + Render + PostgreSQL）、核心功能整合、Bug 修復與回歸測試、雲端部署維護 |
+| 黃玥慈 | 132214205 | `kileyou123-maker` | 第二版系統架構建立（GitHub Pages + Render + PostgreSQL，[course-system](https://github.com/kileyou123-maker/course-system)）、核心功能整合、Bug 修復與回歸測試、雲端部署維護 |
 | 曾珈薰 | 132214230 | — | 期末專題口頭報告 |
 | 謝吉茂 | 132214207 | — | 期末專題口頭報告（負責簡報 3 頁） |
 | 孫語婕 | 132214246 | — | 期末專題書面報告撰寫、口頭報告 |
