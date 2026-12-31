@@ -8,6 +8,13 @@ const router = express.Router();
 const SHARE_TOKEN_PATTERN = /^[a-f0-9]{12,64}$/;
 const SEMESTER_PATTERN = /^[A-Za-z0-9_-]{1,16}$/;
 
+const scheduleLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 const shareLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
@@ -15,7 +22,7 @@ const shareLimiter = rateLimit({
   legacyHeaders: false
 });
 
-router.get('/', requireAuth, (req, res) => {
+router.get('/', scheduleLimiter, requireAuth, (req, res) => {
   const rows = db
     .prepare(`
       SELECT c.*
@@ -29,7 +36,7 @@ router.get('/', requireAuth, (req, res) => {
   res.json({ items: rows });
 });
 
-router.post('/', requireAuth, (req, res) => {
+router.post('/', scheduleLimiter, requireAuth, (req, res) => {
   const courseId = Number.parseInt(req.body?.courseId, 10);
   if (!Number.isInteger(courseId) || courseId <= 0) {
     return res.status(400).json({ error: '無效的課程 ID' });
@@ -90,7 +97,7 @@ router.post('/', requireAuth, (req, res) => {
   return res.status(201).json({ added: true, course });
 });
 
-router.delete('/:courseId', requireAuth, (req, res) => {
+router.delete('/:courseId', scheduleLimiter, requireAuth, (req, res) => {
   const courseId = Number.parseInt(req.params.courseId, 10);
   if (!Number.isInteger(courseId) || courseId <= 0) {
     return res.status(400).json({ error: '無效的課程 ID' });
@@ -99,7 +106,7 @@ router.delete('/:courseId', requireAuth, (req, res) => {
   return res.json({ removed: true });
 });
 
-router.post('/share', requireAuth, shareLimiter, (req, res) => {
+router.post('/share', shareLimiter, requireAuth, (req, res) => {
   const semester = String(req.body?.semester || '1151').trim();
   if (!SEMESTER_PATTERN.test(semester)) {
     return res.status(400).json({ error: '無效的學期格式' });
